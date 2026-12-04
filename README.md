@@ -69,6 +69,19 @@ exist. This is not a novel detector. The contribution is a clean, streaming,
 open-source RTL implementation with a golden-model co-simulation that actually
 caught a verification-methodology error.
 
+## Pipeline
+
+This is stage one of a two-stage ECG pipeline, both sized for the same
+microcontroller.
+
+1. **Find the beat** (this repo). The QRS detector above locates each heartbeat as
+   a circuit.
+2. **Name the beat**. [ecg-tinyml](https://github.com/0yuv/ecg-tinyml) takes the
+   detected beat and classifies it into the AAMI five classes, in 2,940 bytes of
+   quantized C.
+
+Watch both run on real data: [ECG Pipeline Space](https://huggingface.co/spaces/0yuv/ecg-pipeline).
+
 ## Why this matters, in plain terms
 
 A heart monitor has to find the heartbeat in a noisy electrical signal, thousands of
