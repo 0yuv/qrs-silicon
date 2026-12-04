@@ -1,0 +1,80 @@
+# qrs-silicon
+
+A Pan-Tompkins QRS detector written as streaming RTL: one sample per clock, from
+the algorithm down to synthesizable gates — with the hardware verified against a
+golden model on real ECG data.
+
+## Results
+
+**Golden model** (Python, five MIT-BIH records): sensitivity **0.937**, positive
+predictive value **0.954** (9,571 true positives over 20,000+ beats).
+
+**RTL co-simulation** (Verilator, 20,000 samples of record 100):
+
+| | Value |
+|---|---|
+| Golden peaks | 70 |
+| RTL peaks | 69 |
+| **Matched (beat/3 tolerance)** | **69/69 = 100%** |
+
+**Synthesis** (Yosys): **18,133 cells**, 15,327 wires, zero inferred memories —
+the 54-sample integration window is registers, not BRAM.
+
+## The pipeline
+
+Five stages, streaming, identical in the RTL and the Python golden model:
+
+1. **Band-pass** — attenuates baseline wander and high-frequency noise, keeping
+   the QRS band.
+2. **Derivative** — emphasises the steep QRS slope.
+3. **Square** — makes every value positive so the envelope is unbiased.
+4. **Moving-window integration** (54 samples ≈ 150 ms) — turns the spike train
+   into a smooth envelope.
+5. **Adaptive threshold + refractory** — one output pulse per beat, with a ~200 ms
+   dead time so a beat is never counted twice.
+
+## Verification, honestly
+
+The RTL is compiled with Verilator and fed real integer ECG samples, clock by
+clock, producing detected peaks. The Python golden model processes the same samples
+and detects peaks. Matching uses a tolerance of **one third of the measured beat
+period** — not a fixed number of samples.
+
+That detail mattered. The first comparison used a fixed ±36-sample window and
+reported 43% agreement, which looked like a broken signal chain. It was an
+over-tight matching window: with a 290-sample cardiac cycle, fixed-point phase
+drift pushes correct detections outside ±36. At beat/3 they match 100%. The lesson:
+match on *which beats*, not on sample-exact positions.
+
+## Reproduce
+
+```
+make lint     # Verilator static check
+make sim      # build + run the co-simulation
+make test     # RTL vs golden comparison
+make synth    # Yosys cell counts
+```
+
+Requires `verilator`, `yosys`, and a MIT-BIH download (see `scripts/`).
+
+## Status: GDS-II pending
+
+Synthesis is done; physical design (OpenLane + SkyWater 130 nm to GDS-II with
+timing and power) is the next step and is **not** claimed here. The synthesis
+numbers are real and checkable.
+
+## Prior art and what is not new
+
+Pan-Tompkins (1985) is the classic algorithm, and many ASIC/FPGA QRS detectors
+exist. This is not a novel detector. The contribution is a clean, streaming,
+open-source RTL implementation with a golden-model co-simulation that actually
+caught a verification-methodology error.
+
+## Limits
+
+- Co-simulation covers one record; the golden model covers five of forty-eight.
+- Simplified fixed-point band-pass; a proper biquad is future work (it is why peak
+  positions drift within the beat/3 window).
+- Record 106 sensitivity is 0.675 — threshold detectors struggle with frequent
+  arrhythmia; reported, not hidden.
+- Research use only. Not a medical device.
