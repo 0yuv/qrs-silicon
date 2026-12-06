@@ -68,7 +68,7 @@ Requires `verilator`, `yosys`, and a MIT-BIH download (see `scripts/`).
 
 [ecg-tinyml](https://github.com/0yuv/ecg-tinyml) labels each detected beat into the
 AAMI five classes in 2,940 bytes of quantized C. Both run live on real data in the
-[ECG Space](https://huggingface.co/spaces/0yuv/ecg-pipeline).
+[ECG Space](https://huggingface.co/spaces/0yuv/ecg-silicon).
 
 ## Related work
 
