@@ -40,10 +40,15 @@ make_tracks
 # requires a located top-level port.
 place_pins -hor_layers met3 -ver_layers met2
 
+set_wire_rc -signal -layer met2
+set_wire_rc -clock -layer met3
+
 puts "== place"
 global_placement -density 0.55
 detailed_placement
 estimate_parasitics -placement
+repair_design -max_wire_length 1500
+repair_timing -setup -skip_last_gasp -max_passes 20 -max_iterations 30
 
 puts "== cts"
 clock_tree_synthesis -buf_list {sky130_fd_sc_hd__buf_2} -root_buf sky130_fd_sc_hd__buf_2

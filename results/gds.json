@@ -2,9 +2,12 @@
   "tool": "OpenROAD 26Q4 + Yosys 0.71 + KLayout 0.30.4, sky130A PDK",
   "flow": "yosys synth to sky130 cells -> OpenROAD floorplan/place/CTS/route -> KLayout DEF to GDS",
   "input": "rtl/qrs_detector.v",
-  "sky130_cells": 14314,
+  "sky130_cells": 14327,
   "place_and_route": {
-    "die_um": [648.815, 648.815],
+    "die_um": [
+      648.815,
+      648.815
+    ],
     "instances_placed": 12699,
     "filler_instances": 35878,
     "design_area_um2": 148629,
@@ -14,18 +17,32 @@
     "detailed_route_drc": 0,
     "route_runtime_s": 742.44
   },
-  "power_w": {"total": 0.0107, "internal": 0.00836, "switching": 0.00238,
-              "leakage": 5.53e-08,
-              "note": "at 50 MHz clock estimate"},
-  "timing": {
-    "wns_at_50mhz_ns": -15.96,
-    "tns_at_50mhz_ns": -447.90,
-    "closes_at_mhz": 25.0,
-    "wns_at_25mhz_ns": 4.04,
-    "critical_path": "register to register through the 54-tap moving-window accumulator",
-    "note": "The 54-sample integration sum is the long path; it does not meet 50 MHz on sky130 without pipelining. At the 25 MHz target it closes with 4 ns margin."
+  "power_w": {
+    "total": 0.0107,
+    "internal": 0.00836,
+    "switching": 0.00238,
+    "leakage": 5.53e-08,
+    "note": "at 50 MHz clock estimate"
   },
-  "gds": {"file": "build/openlane/qrs_detector.gds", "bytes": 11395798,
-          "cells": 84, "layers": 7,
-          "shapes": {"met1": 66563, "met2": 35835, "met3": 2374, "met4": 72}}
+  "timing": {
+    "closes_at_mhz": 40.0,
+    "wns_at_40mhz_ns": 3.75,
+    "wns_at_25mhz_ns": 18.75,
+    "wns_at_50mhz_ns": -1.25,
+    "note": "A pipeline register split the moving-window sum from the threshold compare, lifting closure from 25 MHz to 40 MHz. 50 MHz does not close: the remaining path is the 32-bit subtract-add carry chain at about 21 ns, which exceeds a 20 ns period on sky130 at this cell drive.",
+    "critical_path": "32-bit subtract-add in the moving-window update"
+  },
+  "gds": {
+    "file": "build/openlane/qrs_detector.gds",
+    "bytes": 11395798,
+    "cells": 84,
+    "layers": 7,
+    "shapes": {
+      "met1": 66563,
+      "met2": 35835,
+      "met3": 2374,
+      "met4": 72
+    }
+  },
+  "rtl_change": "Added sum_pipe register: window sum registered before compare logic. Co-simulation still 69/69 at 100%."
 }

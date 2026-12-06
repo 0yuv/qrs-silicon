@@ -65,6 +65,11 @@ module qrs_detector #(
     reg  [31:0]        refractory_cnt;
     reg  signed [31:0] integ_prev;
     reg  signed [31:0] integ_prev2;
+    // Pipeline register: the moving-window sum is registered here first, so the
+    // 32-bit subtract-add and the threshold comparisons sit in different cycles.
+    // That halves the register-to-register path and lets the design clock faster;
+    // the detection latency grows by one sample, which the co-simulation tolerates.
+    reg  signed [31:0] sum_pipe;
 
     integer k;
 
@@ -83,6 +88,7 @@ module qrs_detector #(
             refractory_cnt <= 32'd0;
             integ_prev  <= 32'sd0;
             integ_prev2 <= 32'sd0;
+            sum_pipe    <= 32'sd0;
             qrs_out   <= 1'b0;
             integ_out <= 32'sd0;
             for (k = 0; k < 5; k = k + 1) begin
@@ -105,13 +111,16 @@ module qrs_detector #(
             bp_hist[der_idx] <= bp;
             der_idx <= (der_idx == 3'd4) ? 3'd0 : der_idx + 3'd1;
 
-            // ---- stage 3+4: square into the sliding sum ----
+            // ---- stage 3+4: square into the sliding sum (sum in one cycle) ----
             win_sum <= win_sum - win_mem[win_idx] + sq;
             win_mem[win_idx] <= sq;
             win_idx <= (win_idx == WINDOW[LGW-1:0] - 1'b1)
                        ? {LGW{1'b0}} : win_idx + 1'b1;
-            integ_out   <= win_sum;
-            integ_prev  <= win_sum;
+
+            // ---- pipeline: register the new sum before the compare logic ----
+            sum_pipe <= win_sum - win_mem[win_idx] + sq;
+            integ_out   <= sum_pipe;
+            integ_prev  <= sum_pipe;
             integ_prev2 <= integ_prev;
 
             // ---- stage 5: adaptive threshold ----
@@ -119,14 +128,14 @@ module qrs_detector #(
             if (refractory_cnt != 0)
                 refractory_cnt <= refractory_cnt - 1'b1;
 
-            if (win_sum > peak_est)
-                peak_est <= win_sum;
+            if (sum_pipe > peak_est)
+                peak_est <= sum_pipe;
 
             // local maximum above threshold, outside the refractory window
             if (refractory_cnt == 0 &&
                 integ_prev > thresh &&
                 integ_prev >= integ_prev2 &&
-                integ_prev >= win_sum) begin
+                integ_prev >= sum_pipe) begin
                 qrs_out <= 1'b1;
                 refractory_cnt <= REFRACTORY;
                 thresh <= (thresh >>> 1) + (peak_est >>> 1);

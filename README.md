@@ -8,9 +8,9 @@ times a second. In software that is routine. In dedicated hardware it runs on al
 no power, and that is a different kind of engineering. This project finds **93.7% of
 beats** on real MIT-BIH recordings, reproduces them in RTL at **100% co-simulation
 agreement**, and is taken all the way to a **sky130 GDS-II**: 14,314 standard cells on a
-648 um die, routed DRC-clean, closing at **25 MHz**.
+648 um die, routed DRC-clean, closing at **40 MHz**.
 
-93.7% sensitivity and 0.954 PPV, 100% co-simulation agreement, 14,314 sky130 cells, routed to GDS-II and closing at 25 MHz.
+93.7% sensitivity and 0.954 PPV, 100% co-simulation agreement, 14,327 sky130 cells, routed to GDS-II and closing at 40 MHz.
 
 ## Results
 
@@ -76,7 +76,7 @@ AAMI five classes in 2,940 bytes of quantized C. Both run live on real data in t
 Pan-Tompkins (1985) is the classic algorithm, and many ASIC and FPGA QRS detectors
 exist. The contribution here is a clean, streaming, open-source RTL implementation
 with a golden-model co-simulation that caught a verification-methodology error the
-naive tolerance hid, and through physical design to a sky130 GDS-II at 25 MHz.
+naive tolerance hid, and through physical design to a sky130 GDS-II at 40 MHz.
 
 ## Physical design
 
@@ -85,26 +85,28 @@ OpenROAD, KLayout, sky130A PDK), all of it reproducible with `make gds`:
 
 | Stage | Result |
 |---|---|
-| Sky130 cells (Yosys, abc) | 14,314 |
+| Sky130 cells (Yosys, abc) | 14,327 |
 | Die | 648.8 x 648.8 um |
-| Instances placed | 12,699 |
-| Design area | 148,629 um^2, 36% utilisation |
+| Design area | 150,707 um^2, 36% utilisation |
 | Detailed route | 0 DRC violations |
-| Wire length / vias | 468,443 um / 100,421 |
-| Power at 50 MHz | 10.7 mW (7.8 mW internal, 2.4 mW switching) |
-| Timing at 50 MHz | **WNS -15.96 ns, does not close** |
-| Timing at 25 MHz | **WNS +4.04 ns, closes** |
+| Timing at 40 MHz | **WNS +3.75 ns, closes** |
+| Timing at 25 MHz | **WNS +18.75 ns, closes** |
+| Timing at 50 MHz | **WNS -1.25 ns, does not close** |
 
-The GDS is in `gds/qrs_detector.gds`. The design closes at **25 MHz**; at 50 MHz it
-does not, and the report says so rather than rounding it off. The critical path is the
-54-sample moving-window accumulator (a register-to-register sum across the whole
-window), which is the expected long pole for this shape of detector. Adding a
-pipeline register inside the window sum is the fix, and it is the next change, not a
-claim made here.
+The GDS is in `gds/qrs_detector.gds`.
+
+**Timing history, kept honest.** The first routed design closed at 25 MHz and missed
+50 MHz by -15.96 ns. A pipeline register between the moving-window sum and the
+threshold compare lifted that to **40 MHz** (+3.75 ns), at the cost of one sample of
+detection latency; co-simulation still matches the golden model 69/69. 50 MHz still
+does not close: the remaining path is the 32-bit subtract-add in the window update,
+about 21 ns of carry chain, which exceeds a 20 ns period on sky130 at this drive
+strength. A carry-save split of that adder is the further fix, and it is the next
+change, not a claim made here.
 
 ## Status
 
 Physical design is done: routed, DRC-clean, and streamed to GDS-II on sky130. Timing
-closes at 25 MHz; the 50 MHz miss is reported as a miss. Co-simulation covers
+closes at 40 MHz after a pipeline stage; the 50 MHz miss is reported as a miss. Co-simulation covers
 one record; the golden model covers five of forty-eight. Record 106 sensitivity is
 0.675, where threshold detectors struggle with frequent arrhythmia.
