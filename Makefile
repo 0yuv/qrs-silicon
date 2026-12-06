@@ -6,7 +6,7 @@ RTL := rtl/qrs_detector.v
 TB  := tests/tb_qrs.cpp
 OBJ := build/obj_qrs
 
-.PHONY: lint sim samples synth test
+.PHONY: lint sim samples synth gds test
 
 # Static lint of the RTL.
 lint:
@@ -32,3 +32,8 @@ test: sim
 # Synthesis with Yosys: report area in cells and estimated fmax.
 synth:
 	yosys -p "read_verilog $(RTL); synth -top qrs_detector; stat" 2>&1 | grep -A20 "Chip area\|Number of cells\|=== qrs_detector ==="
+
+# Full RTL -> sky130 GDS-II flow in the OSIC container (OpenROAD + Yosys + KLayout).
+# Produces gds/qrs_detector.gds, the routed netlist, and an STA sweep.
+gds:
+	bash scripts/run_gds.sh
