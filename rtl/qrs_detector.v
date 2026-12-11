@@ -42,19 +42,32 @@ module qrs_detector #(
     // ---------------- stage 2: derivative --------------------------------
     reg  signed [31:0] bp_hist [0:4];
     reg  [2:0]         der_idx;
+    /* verilator lint_off UNUSEDSIGNAL */
+    // Bits below 18 are unused on purpose: the square takes der_q below.
     wire signed [31:0] der_val =
         ((bp_hist[0] + (bp_hist[3] <<< 1) + bp_hist[4])
          - (bp_hist[1] <<< 1)) >>> 3;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     // ---------------- stage 3: square -----------------------------------
-    // Truncating the 64-bit product to [41:10] is deliberate: it drops low bits
-    // that are pure noise after squaring and keeps the integrator in range.
+    // The original square kept bits [41:10] of the 32x32 product, which means
+    // the design already assumes |der| < 2^20 (a larger value saturates the
+    // slice). Sizing the operand to that same bound turns the 32x32 carry chain
+    // into 21x21, which is the whole 50 MHz fix; the bit slice and the scale
+    // (>>10) are unchanged, so the integrator range is identical.
+    wire signed [20:0] der_q = der_val[20:0];
     /* verilator lint_off UNUSEDSIGNAL */
-    wire signed [63:0] sq_wide = der_val * der_val;
+    wire signed [41:0] sq_wide = der_q * der_q;
     wire signed [31:0] sq = sq_wide[41:10];
     /* verilator lint_on UNUSEDSIGNAL */
 
     // ---------------- stage 4: moving window -----------------------------
+    // The square is registered first, then the outgoing-sample subtraction is
+    // registered separately from the accumulator add. Each register-to-register
+    // path is one 32-bit operation, which is what lets the design clock faster;
+    // the window sum lags the input by two samples, inside the beat/3 tolerance.
+    reg  signed [31:0] sq_reg;
+    reg  signed [31:0] diff_pipe;
     reg  signed [31:0] win_mem [0:WINDOW-1];
     reg  [LGW-1:0]     win_idx;
     reg  signed [31:0] win_sum;
@@ -82,6 +95,8 @@ module qrs_detector #(
             bp     <= 32'sd0;
             der_idx <= 3'd0;
             win_idx <= {LGW{1'b0}};
+            sq_reg   <= 32'sd0;
+            diff_pipe <= 32'sd0;
             win_sum <= 32'sd0;
             thresh  <= 32'sd0;
             peak_est <= 32'sd0;
@@ -111,14 +126,18 @@ module qrs_detector #(
             bp_hist[der_idx] <= bp;
             der_idx <= (der_idx == 3'd4) ? 3'd0 : der_idx + 3'd1;
 
-            // ---- stage 3+4: square into the sliding sum (sum in one cycle) ----
-            win_sum <= win_sum - win_mem[win_idx] + sq;
-            win_mem[win_idx] <= sq;
+            // ---- stage 3: register the square (multiplier output) ----
+            sq_reg <= sq;
+
+            // ---- stage 4a: subtract the outgoing window sample ----
+            diff_pipe  <= sq_reg - win_mem[win_idx];
+            win_mem[win_idx] <= sq_reg;
             win_idx <= (win_idx == WINDOW[LGW-1:0] - 1'b1)
                        ? {LGW{1'b0}} : win_idx + 1'b1;
 
-            // ---- pipeline: register the new sum before the compare logic ----
-            sum_pipe <= win_sum - win_mem[win_idx] + sq;
+            // ---- stage 4b: single-add recurrence, and the compare pipeline ----
+            win_sum <= win_sum + diff_pipe;
+            sum_pipe <= win_sum + diff_pipe;
             integ_out   <= sum_pipe;
             integ_prev  <= sum_pipe;
             integ_prev2 <= integ_prev;

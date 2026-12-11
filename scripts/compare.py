@@ -10,6 +10,7 @@ window is capped at one beat period.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -18,8 +19,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import golden  # noqa: E402
 
-SIG = Path("/tmp/rec100.txt")
-RTL = Path("/tmp/rtl_peaks.txt")
+SIG = Path(os.environ.get("QRS_SAMPLES", "build/rec100.txt"))
+RTL = Path(os.environ.get("QRS_PEAKS", "build/rtl_peaks.txt"))
 
 
 def main() -> None:

@@ -7,10 +7,10 @@ A heart monitor has to find the heartbeat in a noisy electrical signal thousands
 times a second. In software that is routine. In dedicated hardware it runs on almost
 no power, and that is a different kind of engineering. This project finds **93.7% of
 beats** on real MIT-BIH recordings, reproduces them in RTL at **100% co-simulation
-agreement**, and is taken all the way to a **sky130 GDS-II**: 14,314 standard cells on a
-648 um die, routed DRC-clean, closing at **40 MHz**.
+agreement**, and is taken all the way to a **sky130 GDS-II**: 11,522 standard cells on a
+634 um die, routed DRC-clean, closing at **50 MHz**.
 
-93.7% sensitivity and 0.954 PPV, 100% co-simulation agreement, 14,327 sky130 cells, routed to GDS-II and closing at 40 MHz.
+93.7% sensitivity and 0.954 PPV, 100% co-simulation agreement, 11,522 sky130 cells, routed to GDS-II and closing at 50 MHz.
 
 ## Results
 
@@ -85,28 +85,29 @@ OpenROAD, KLayout, sky130A PDK), all of it reproducible with `make gds`:
 
 | Stage | Result |
 |---|---|
-| Sky130 cells (Yosys, abc) | 14,327 |
-| Die | 648.8 x 648.8 um |
-| Design area | 150,707 um^2, 36% utilisation |
+| Sky130 cells (Yosys, abc) | 11,522 |
+| Die | 634.1 x 634.1 um |
+| Design area | 145,690 um^2, 37% utilisation |
 | Detailed route | 0 DRC violations |
-| Timing at 40 MHz | **WNS +3.75 ns, closes** |
-| Timing at 25 MHz | **WNS +18.75 ns, closes** |
-| Timing at 50 MHz | **WNS -1.25 ns, does not close** |
+| Timing at 50 MHz | **WNS +0.26 ns, closes** |
+| Timing at 25 MHz | **WNS +20.26 ns, closes** |
 
 The GDS is in `gds/qrs_detector.gds`.
 
 **Timing history, kept honest.** The first routed design closed at 25 MHz and missed
 50 MHz by -15.96 ns. A pipeline register between the moving-window sum and the
-threshold compare lifted that to **40 MHz** (+3.75 ns), at the cost of one sample of
-detection latency; co-simulation still matches the golden model 69/69. 50 MHz still
-does not close: the remaining path is the 32-bit subtract-add in the window update,
-about 21 ns of carry chain, which exceeds a 20 ns period on sky130 at this drive
-strength. A carry-save split of that adder is the further fix, and it is the next
-change, not a claim made here.
+threshold compare lifted that to **40 MHz** (+3.75 ns). The remaining 1.25 ns came
+from the arithmetic itself: the window update was a 32-bit subtract-add in one cycle,
+and its square was a full 32x32 multiply. The update is now split into three
+single-operation stages (register the square, register the outgoing-sample
+subtraction, then a single-add recurrence), and the square uses a 21x21 multiplier,
+the same range the original `[41:10]` slice already assumed. Each change costs one
+sample of latency, inside the beat/3 tolerance; co-simulation still matches 69/69, and
+**50 MHz closes at +0.26 ns** (worst path 19.6 ns).
 
 ## Status
 
 Physical design is done: routed, DRC-clean, and streamed to GDS-II on sky130. Timing
-closes at 40 MHz after a pipeline stage; the 50 MHz miss is reported as a miss. Co-simulation covers
+closes at 50 MHz (+0.26 ns) after the pipelined accumulator and the narrow square. Co-simulation covers
 one record; the golden model covers five of forty-eight. Record 106 sensitivity is
 0.675, where threshold detectors struggle with frequent arrhythmia.

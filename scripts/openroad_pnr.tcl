@@ -54,6 +54,14 @@ puts "== cts"
 clock_tree_synthesis -buf_list {sky130_fd_sc_hd__buf_2} -root_buf sky130_fd_sc_hd__buf_2
 detailed_placement
 
+# link_design leaves an empty constant net typed GROUND; TritonRoute refuses it
+# (DRT-0305) even though it has no pins. Drop it before routing.
+foreach const_net {zero_ one_} {
+    if {![catch {get_nets $const_net} nets] && [llength $nets] > 0} {
+        delete_net $nets
+    }
+}
+
 puts "== route"
 global_route
 detailed_route -output_drc "$outdir/drc.rpt"

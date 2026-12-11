@@ -2,47 +2,47 @@
   "tool": "OpenROAD 26Q4 + Yosys 0.71 + KLayout 0.30.4, sky130A PDK",
   "flow": "yosys synth to sky130 cells -> OpenROAD floorplan/place/CTS/route -> KLayout DEF to GDS",
   "input": "rtl/qrs_detector.v",
-  "sky130_cells": 14327,
+  "sky130_cells": 11522,
   "place_and_route": {
     "die_um": [
-      648.815,
-      648.815
+      634.125,
+      634.125
     ],
-    "instances_placed": 12699,
-    "filler_instances": 35878,
-    "design_area_um2": 148629,
-    "utilization_pct": 36,
-    "vias": 100421,
-    "wire_length_um": 468443,
+    "instances_placed": 12253,
+    "filler_instances": 33784,
+    "design_area_um2": 145690,
+    "utilization_pct": 37,
+    "vias": 95891,
+    "wire_length_um": 471811,
     "detailed_route_drc": 0,
-    "route_runtime_s": 742.44
+    "route_runtime_s": 771.22
   },
   "power_w": {
     "total": 0.0107,
-    "internal": 0.00836,
-    "switching": 0.00238,
-    "leakage": 5.53e-08,
+    "internal": 0.00786,
+    "switching": 0.00283,
+    "leakage": 5.44e-08,
     "note": "at 50 MHz clock estimate"
   },
   "timing": {
-    "closes_at_mhz": 40.0,
-    "wns_at_40mhz_ns": 3.75,
-    "wns_at_25mhz_ns": 18.75,
-    "wns_at_50mhz_ns": -1.25,
-    "note": "A pipeline register split the moving-window sum from the threshold compare, lifting closure from 25 MHz to 40 MHz. 50 MHz does not close: the remaining path is the 32-bit subtract-add carry chain at about 21 ns, which exceeds a 20 ns period on sky130 at this cell drive.",
-    "critical_path": "32-bit subtract-add in the moving-window update"
+    "closes_at_mhz": 50.0,
+    "wns_at_50mhz_ns": 0.26,
+    "wns_at_25mhz_ns": 20.26,
+    "worst_path_ns": 19.598,
+    "note": "50 MHz closes after two changes: the moving-window update is split so every register-to-register path holds one 32-bit operation (square registered, outgoing-sample subtraction registered, then a single-add recurrence), and the square uses a 21x21 multiplier, the same range the original [41:10] slice assumed. Worst remaining path 19.6 ns against a 20 ns period.",
+    "critical_path": "none at 50 MHz (worst slack +0.26 ns)"
   },
   "gds": {
     "file": "build/openlane/qrs_detector.gds",
-    "bytes": 11395798,
-    "cells": 84,
+    "bytes": 10841528,
+    "cells": 121,
     "layers": 7,
     "shapes": {
-      "met1": 66563,
-      "met2": 35835,
-      "met3": 2374,
-      "met4": 72
+      "met1": 63610,
+      "met2": 35125,
+      "met3": 2517,
+      "met4": 104
     }
   },
-  "rtl_change": "Added sum_pipe register: window sum registered before compare logic. Co-simulation still 69/69 at 100%."
+  "rtl_change": "Pipelined accumulator (registered square, registered subtract, single-add recurrence) and a 21-bit square. Co-simulation still 69/69 at 100%."
 }
