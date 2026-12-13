@@ -76,7 +76,7 @@ AAMI five classes in 2,940 bytes of quantized C. Both run live on real data in t
 Pan-Tompkins (1985) is the classic algorithm, and many ASIC and FPGA QRS detectors
 exist. The contribution here is a clean, streaming, open-source RTL implementation
 with a golden-model co-simulation that caught a verification-methodology error the
-naive tolerance hid, and through physical design to a sky130 GDS-II at 40 MHz.
+naive tolerance hid, and through physical design to a sky130 GDS-II closing at 50 MHz.
 
 ## Physical design
 
